@@ -21,8 +21,9 @@ if ! git merge --no-commit --no-ff "$source_sha"; then
   git rev-parse --verify MERGE_HEAD
 fi
 # Retain fork-specific automation, packaging and user documentation.
-git rm -rfq -- .github scripts README.md UPSTREAM.md
-git restore --source=HEAD --staged --worktree -- .github scripts README.md UPSTREAM.md
+owned=(.github scripts README.md UPSTREAM.md src/README.md src/img/gaussdb.svg)
+git rm -rfq --ignore-unmatch -- "${owned[@]}" src/img/postgresql_logo.svg
+git restore --source=HEAD --staged --worktree -- "${owned[@]}"
 # Release bumps touch adjacent lines to the fork's package name and description.
 # Normalize only those fields, then require a clean three-way merge.
 for file in package.json package-lock.json; do
@@ -43,8 +44,7 @@ if [[ -n $(git ls-files -u) ]]; then
   exit 1
 fi
 test "v$(jq -er '.["."]' .release-please-manifest.json)" = "$tag"
-jq -e '.id == "minazuki19-gaussdb-datasource" and .executable == "gpx_gaussdb_datasource"' src/plugin.json
-grep -Fq '"gitcode.com/opengauss/openGauss-connector-go-pq"' pkg/postgresql/postgres.go
+python3 -I scripts/verify_gaussdb.py
 title="Sync Grafana PostgreSQL $tag"
 git commit -m "$title"
 if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then

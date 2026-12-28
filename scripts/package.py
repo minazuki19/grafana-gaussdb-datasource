@@ -5,6 +5,10 @@ import json
 import subprocess
 import zipfile
 
+from verify_gaussdb import check_binary, frontend, source
+
+source()
+
 targets = ('linux_amd64', 'linux_arm64', 'linux_arm', 'linux_s390x',
            'darwin_amd64', 'darwin_arm64', 'windows_amd64', 'windows_arm64')
 dist = Path('dist')
@@ -28,6 +32,7 @@ for target in targets:
     suffix = '.exe' if system == 'windows' else ''
     binary = dist / (meta['executable'] + '_' + target + suffix)
     info = subprocess.check_output(['go', 'version', '-m', str(binary)], text=True)
+    check_binary(info)
     settings = {line.strip().split()[-1] for line in info.splitlines() if line.strip()}
     if not {f'GOOS={system}', f'GOARCH={arch}'} <= settings:
         raise ValueError(f'Unexpected target for {binary}')
@@ -45,8 +50,11 @@ for target in (*targets, 'any'):
     with zipfile.ZipFile(path) as archive:
         if archive.testzip() is not None:
             raise ValueError(f'Corrupt archive {path}')
+        frontend(lambda name: archive.read(plugin + '/' + name), version)
         for binary in selected:
             entry = archive.getinfo(plugin + '/' + binary.name)
+            if archive.read(entry) != binary.read_bytes():
+                raise ValueError(f'Packaged backend differs from verified build: {binary}')
             if not (entry.external_attr >> 16) & 0o111:
                 raise ValueError(f'Executable bit missing on {binary}')
     with path.open('rb') as stream:
