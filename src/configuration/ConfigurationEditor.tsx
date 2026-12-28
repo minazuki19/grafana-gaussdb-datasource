@@ -27,7 +27,6 @@ import {
   SecretInput,
   SecureSocksProxySettings,
   Stack,
-  Switch,
   Tooltip,
 } from '@grafana/ui';
 
@@ -79,7 +78,7 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
   ];
 
   const tlsNegotiations: Array<ComboboxOption<PostgresTLSNegotiation>> = [
-    { value: PostgresTLSNegotiation.postgres, label: 'postgres' },
+    { value: PostgresTLSNegotiation.postgres, label: 'Standard' },
   ];
 
   const tlsMethods: Array<ComboboxOption<PostgresTLSMethods>> = [
@@ -110,10 +109,6 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
     }
   };
 
-  const onTimeScaleDBChanged = (event: SyntheticEvent<HTMLInputElement>) => {
-    updateDatasourcePluginJsonDataOption(props, 'timescaledb', event.currentTarget.checked);
-  };
-
   const onDSOptionChanged = (property: keyof PostgresOptions) => {
     return (event: SyntheticEvent<HTMLInputElement>) => {
       onOptionsChange({ ...options, ...{ [property]: event.currentTarget.value } });
@@ -125,8 +120,8 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
   return (
     <>
       <DataSourceDescription
-        dataSourceName="Postgres"
-        docsLink="https://grafana.com/docs/grafana/latest/datasources/postgres/"
+        dataSourceName="GaussDB (openGauss)"
+        docsLink="https://github.com/minazuki19/grafana-gaussdb-datasource#connect-to-a-database"
         hasRequiredFields={true}
       />
 
@@ -226,13 +221,7 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
                 <Label>
                   <EditorStack gap={0.5}>
                     <span>TLS/SSL Negotiation</span>
-                    <Tooltip
-                      content={
-                        <span>
-                          openGauss negotiates TLS using the standard PostgreSQL SSL request.
-                        </span>
-                      }
-                    >
+                    <Tooltip content={<span>openGauss negotiates TLS using the standard PostgreSQL SSL request.</span>}>
                       <Icon name="info-circle" size="sm" />
                     </Tooltip>
                   </EditorStack>
@@ -403,10 +392,13 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
                 label={
                   <Label>
                     <EditorStack gap={0.5}>
-                      <span>Version</span>
+                      <span>PostgreSQL compatibility level</span>
                       <Tooltip
                         content={
-                          <span>This option controls what functions are available in the PostgreSQL query builder</span>
+                          <span>
+                            Choose the SQL features available in the GaussDB query builder. This setting does not change
+                            the server version.
+                          </span>
                         }
                       >
                         <Icon name="info-circle" size="sm" />
@@ -449,30 +441,6 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
                   onChange={onUpdateDatasourceJsonDataOption(props, 'timeInterval')}
                   width={WIDTH_LONG}
                 />
-              </Field>
-              <Field
-                noMargin
-                label={
-                  <Label>
-                    <EditorStack gap={0.5}>
-                      <span>TimescaleDB</span>
-                      <Tooltip
-                        content={
-                          <span>
-                            TimescaleDB is a time-series database built as a PostgreSQL extension. If enabled, Grafana
-                            will use
-                            <code>time_bucket</code> in the <code>$__timeGroup</code> macro and display TimescaleDB
-                            specific aggregate functions in the query builder.
-                          </span>
-                        }
-                      >
-                        <Icon name="info-circle" size="sm" />
-                      </Tooltip>
-                    </EditorStack>
-                  </Label>
-                }
-              >
-                <Switch value={jsonData.timescaledb || false} onChange={onTimeScaleDBChanged} width={WIDTH_LONG} />
               </Field>
             </Stack>
           </ConfigSubSection>

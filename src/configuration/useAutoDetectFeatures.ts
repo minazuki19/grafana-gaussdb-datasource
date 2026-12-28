@@ -43,13 +43,6 @@ export function useAutoDetectFeatures({ props, setVersionOptions }: Options) {
           const version = await datasource.getVersion();
           const versionNumber = parseInt(version, 10);
 
-          // timescaledb is only available for 9.6+
-          if (versionNumber >= 906 && !options.jsonData.timescaledb) {
-            const timescaledbVersion = await datasource.getTimescaleDBVersion();
-            if (timescaledbVersion) {
-              updateDatasourcePluginJsonDataOption({ options, onOptionsChange }, 'timescaledb', true);
-            }
-          }
           const major = Math.trunc(versionNumber / 100);
           const minor = versionNumber % 100;
           let name = String(major);

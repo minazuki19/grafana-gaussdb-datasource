@@ -8,7 +8,7 @@ export function CheatSheet() {
 
   return (
     <div>
-      <h2>PostgreSQL cheat sheet</h2>
+      <h2>GaussDB cheat sheet</h2>
       Time series:
       <ul className={styles.ulPadding}>
         <li>

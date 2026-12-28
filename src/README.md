@@ -1,19 +1,24 @@
-# Grafana PostgreSQL Data Source - Native Plugin
+# GaussDB (openGauss) data source
 
-Grafana ships with a built-in PostgreSQL data source plugin that allows you to query and visualize data from a PostgreSQL compatible database.
+Use SQL to display openGauss data in Grafana tables, time series panels, and alerts. The plugin supports native openGauss SHA256 authentication.
 
-## Adding the data source
+## Connect
 
-1. Open the side menu by clicking the Grafana icon in the top header.
-2. In the side menu under the Dashboards link you should find a link named Data Sources.
-3. Click the + Add data source button in the top header.
-4. Select PostgreSQL from the Type dropdown.
+1. Go to **Connections → Data sources → Add data source** and select **GaussDB (openGauss)**.
+2. Enter the host and port, database name, and credentials for a user with read access.
+3. Choose the TLS mode required by your server. Use **verify-full** with a trusted CA when available.
+4. Select **Save & test**.
 
-[http://docs.grafana.org/features/datasources/postgres/](http://docs.grafana.org/features/datasources/postgres/)
+Under **Additional settings**, **PostgreSQL compatibility level** controls the SQL functions offered by the query builder. The numbers refer to SQL compatibility, not the openGauss release.
 
-## Limiting query result size
+Use **Response size limit** to cap the number of bytes returned per query. Leave it empty or enter zero for no limit. Grafana displays a warning if the result is truncated.
 
-A broad `SELECT` can return more data than the Grafana backend can hold in memory. Two limits guard against this, and both are enforced as the result streams in, so the backend never buffers more than the configured amount:
+## Try a query
 
-- **Row limit** — the server-wide `[dataproxy] row_limit` setting. Applies to every SQL data source. A result with more rows than this is truncated and a warning is attached to the panel.
-- **Response size limit** — an optional per–data-source cap on the total size, in bytes, of a single query's result set, set with the **Response size limit** field under _Connection limits_. Leave it empty or set it to `0` to disable. When the limit is reached the remaining rows are discarded and the partial result is returned with a warning. The limit caps memory use, not query time: PostgreSQL still runs the whole query.
+In **Explore**, select the data source, choose **Code** and **Table**, then run the following query.
+
+```sql
+SELECT current_database() AS database_name, current_user AS user_name;
+```
+
+See the [installation guide and time series examples](https://github.com/minazuki19/grafana-gaussdb-datasource#readme).

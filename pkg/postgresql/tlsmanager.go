@@ -38,7 +38,7 @@ func (m *TLSManager) getTLSSettings(dsInfo sqleng.DataSourceInfo) (tlsSettings, 
 	}
 
 	if tlsConfig.Mode == "disable" {
-		m.logger.Debug("Postgres TLS/SSL is disabled")
+		m.logger.Debug("GaussDB TLS/SSL is disabled")
 		return tlsConfig, nil
 	}
 

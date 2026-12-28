@@ -18,8 +18,8 @@
       "url": "https://github.com/minazuki19/grafana-gaussdb-datasource"
     },
     "logos": {
-      "small": "img/postgresql_logo.svg",
-      "large": "img/postgresql_logo.svg"
+      "small": "img/gaussdb.svg",
+      "large": "img/gaussdb.svg"
     },
     "version": "%VERSION%",
     "updated": "%TODAY%",

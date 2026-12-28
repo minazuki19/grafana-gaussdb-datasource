@@ -117,20 +117,28 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
           TARGET: ${{ needs.merge.outputs.target || github.sha }}
+          RETAGGED: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.event.forced }}
         run: |
           sha256sum --check SHA256SUMS
-          if [[ "$GITHUB_EVENT_NAME" != release ]]; then
-            if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-              if git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG"; then
-                echo "Tag $TAG already exists. Refusing to replace it." >&2
-                exit 1
-              else
-                test "$?" = 2
-              fi
+          if [[ "$RETAGGED" == true || "$GITHUB_EVENT_NAME" == release ]]; then
+            # A maintainer moved an existing tag or published a release manually.
+            # Never replace assets if the tag changed again during the build.
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$TARGET"
+            gh release upload "$TAG" ./*.zip --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG"; then
+              echo "Tag $TAG already exists. Refusing to replace it." >&2
+              exit 1
+            else
+              test "$?" = 2
             fi
-            gh release create "$TAG" ./*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" \
-              --target "$TARGET" --title "GaussDB data source for Grafana $TAG" \
-              --notes-file - <<'NOTES'
+          fi
+          gh release create "$TAG" ./*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --target "$TARGET" --title "GaussDB data source for Grafana $TAG" \
+            --notes-file - <<'NOTES'
           Based on [Grafana PostgreSQL](https://github.com/grafana/grafana-postgresql-datasource), using the same plugin version as the upstream source.
 
           Query openGauss from Grafana with native SHA256 authentication, SQL macros, and time series and table panels.
@@ -146,6 +154,3 @@ jobs:
 
           Plugin ID: `minazuki19-gaussdb-datasource`
           NOTES
-          else
-            gh release upload "$TAG" ./*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
-          fi

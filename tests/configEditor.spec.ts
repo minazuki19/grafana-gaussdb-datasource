@@ -22,6 +22,8 @@ test.describe('Config editor', () => {
         await expect(page.getByPlaceholder('localhost:5432')).toBeVisible();
         await expect(page.getByPlaceholder('Database')).toBeVisible();
         await expect(page.getByPlaceholder('Username')).toBeVisible();
+        await expect(page.getByText('PostgreSQL compatibility level')).toBeVisible();
+        await expect(page.getByText('TimescaleDB')).toHaveCount(0);
       }
     );
 

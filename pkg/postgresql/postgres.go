@@ -270,7 +270,7 @@ func generateConnectionString(dsInfo sqleng.DataSourceInfo, tlsSettings tlsSetti
 		return "", fmt.Errorf("TLS/SSL client certificate and key must both be specified")
 	}
 
-	logger.Debug("Generated Postgres connection string successfully")
+	logger.Debug("Generated GaussDB connection string successfully")
 	return connStr, nil
 }
 
