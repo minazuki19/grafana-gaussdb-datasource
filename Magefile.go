@@ -48,3 +48,9 @@ func Debugger() error {
 func ReloadPlugin() error {
 	return build.ReloadPlugin()
 }
+
+// LinuxARM64 builds the openGauss backend for ARM64.
+func LinuxARM64() error { return build.Build{}.LinuxARM64() }
+
+// LinuxAMD64 builds the openGauss backend for AMD64.
+func LinuxAMD64() error { return build.Build{}.Linux() }
