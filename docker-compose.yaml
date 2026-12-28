@@ -1,107 +1,11 @@
 services:
-  postgres:
-    image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
-    environment:
-      POSTGRES_DB: testdb
-      POSTGRES_USER: grafana
-      POSTGRES_PASSWORD: grafana
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U grafana -d testdb"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  fixture-loader:
-    image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
-    depends_on:
-      postgres:
-        condition: service_healthy
-    volumes:
-      - ./tests/e2e/fixtures:/fixtures:ro
-    entrypoint:
-      - bash
-      - -c
-      - "set -e; PGPASSWORD=grafana psql postgresql://grafana@postgres/testdb -f /fixtures/schema.sql"
-    restart: no
-
-  # Local stand-in for a PDC-style secure socks proxy: a plain, unauthenticated SOCKS5
-  # relay with no ACL, so any destination the Grafana backend dials (including `postgres`)
-  # is reachable through it. Exercises the same GF_SECURE_SOCKS_DATASOURCE_PROXY_* dialer
-  # path as real PDC without requiring PDC's mTLS/cert infrastructure locally.
-  microsocks:
-    image: serjs/go-socks5-proxy@sha256:0af522996f402c03ecd985a87997158eabeb28935365e3a384df37eafcf740ea
-    environment:
-      REQUIRE_AUTH: "false"
-
-  # PostgreSQL 17 is the first version that accepts direct TLS (sslnegotiation=direct).
-  # The certificate is self-signed and generated at startup.
-  postgres-tls:
-    image: postgres:17
-    environment:
-      POSTGRES_DB: testdb
-      POSTGRES_USER: grafana
-      POSTGRES_PASSWORD: grafana
-    entrypoint:
-      - bash
-      - -c
-      - >-
-        set -e;
-        openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=sni-proxy
-        -keyout /tmp/server.key -out /tmp/server.crt;
-        chown postgres:postgres /tmp/server.key /tmp/server.crt;
-        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U grafana -d testdb"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  # TLS-passthrough proxy that routes only by the SNI in the TLS ClientHello, so it
-  # accepts direct TLS and closes connections that start with a plain-text SSLRequest.
-  sni-proxy:
-    image: nginx:1.31-alpine
-    depends_on:
-      postgres-tls:
-        condition: service_healthy
-    volumes:
-      - ./tests/e2e/sni-proxy/nginx.conf:/etc/nginx/nginx.conf:ro
-
   grafana:
-    extends:
-      file: .config/docker-compose-base.yaml
-      service: grafana
-    depends_on:
-      fixture-loader:
-        condition: service_completed_successfully
-      microsocks:
-        condition: service_started
-      sni-proxy:
-        condition: service_started
-    configs:
-      # Run this build in place of the core plugin with the same ID.
-      - source: grafana_custom_ini
-        target: /etc/grafana/grafana.ini
+    image: grafana/grafana-enterprise:13.3.4
+    ports:
+      - "127.0.0.1:3000:3000"
     environment:
-      # Grafana 13 enabled splashScreen by default; it renders as an overlay that
-      # blocks all Playwright interactions. Suppress it unconditionally.
-      GF_FEATURE_TOGGLES_splashScreen: "false"
-      # Grafana exits if data source provisioning still gets SQLITE_BUSY after its retries (5, 10 ms apart, before 13.1).
-      # WAL reduces lock contention, and more retries cover the rest on a busy CI runner.
-      GF_DATABASE_WAL: "true"
-      GF_DATABASE_TRANSACTION_RETRIES: "30"
-      # Provisioning env vars — override at runtime for Cloud E2E (DS_INSTANCE_* from Vault).
-      DS_INSTANCE_HOST: postgres
-      DS_INSTANCE_PORT: "5432"
-      DS_INSTANCE_USERNAME: grafana
-      DS_INSTANCE_DATABASE: testdb
-      DS_INSTANCE_PASSWORD: grafana
-      # Secure socks proxy (PDC) — allow_insecure since microsocks has no TLS/mTLS.
-      GF_SECURE_SOCKS_DATASOURCE_PROXY_ENABLED: "true"
-      GF_SECURE_SOCKS_DATASOURCE_PROXY_PROXY_ADDRESS: microsocks:1080
-      GF_SECURE_SOCKS_DATASOURCE_PROXY_ALLOW_INSECURE: "true"
-
-configs:
-  grafana_custom_ini:
-    content: |
-      [plugin.grafana-postgresql-datasource]
-      as_external = true
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}"
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: minazuki19-gaussdb-datasource
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./dist:/var/lib/grafana/plugins/minazuki19-gaussdb-datasource:ro
