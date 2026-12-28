@@ -35,7 +35,7 @@ func jsonDataModel() any {
 //go:generate go test -run TestPlugin -generateArtifacts
 func TestPlugin(t *testing.T) {
 	schema.RunPluginTests(t, schema.PluginUnderTest{
-		ID:                "grafana-postgresql-datasource",
+		ID:                "minazuki19-gaussdb-datasource",
 		ConfigSchemaJSON:  configSchemaJSON,
 		SettingsJSONModel: jsonDataModel(),
 		SecureKeys:        []string{"password", "tlsCACert", "tlsClientCert", "tlsClientKey", "secureSocksProxyPassword"},
@@ -54,12 +54,6 @@ func TestPlugin(t *testing.T) {
 				"sslCertFile":            "/etc/grafana/certs/client.crt",
 				"sslKeyFile":             "/etc/grafana/certs/client.key",
 			}),
-			"directTLS": example("Direct TLS with client certificate files through an SNI proxy", "sni-proxy:5432", "verify-full", map[string]any{
-				"sslNegotiation": "direct", "tlsConfigurationMethod": "file-path",
-				"sslRootCertFile": "/etc/grafana/certs/root.crt",
-				"sslCertFile":     "/etc/grafana/certs/client.crt",
-				"sslKeyFile":      "/etc/grafana/certs/client.key",
-			}),
 			"privateNetwork": example("Private Data Source Connect with proxy credentials", "db.example.com:5432", "require", map[string]any{
 				"enableSecureSocksProxy": true, "secureSocksProxyUsername": "<PROXY_USERNAME>",
 			}, "password", "secureSocksProxyPassword"),
@@ -75,7 +69,7 @@ func example(summary, host, sslMode string, settings map[string]any, secrets ...
 		jsonData[key] = value
 	}
 	value := map[string]any{
-		"apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+		"apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
 		"kind":       "DataSource",
 		"metadata":   map[string]string{"name": "postgresql"},
 		"spec":       map[string]any{"title": "PostgreSQL", "url": host, "user": "grafana", "jsonData": jsonData},

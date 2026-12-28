@@ -2,7 +2,7 @@ import { expect, test } from '@grafana/plugin-e2e';
 
 import { type PostgresOptions } from '../src/types';
 
-const PLUGIN_TYPE = 'grafana-postgresql-datasource';
+const PLUGIN_TYPE = 'minazuki19-gaussdb-datasource';
 const PROXIED_DS_NAME = 'postgresql-socks-proxy';
 
 // GRAFANA_URL is set only by the Cloud cron workflow (see .github/workflows/cron.yml).

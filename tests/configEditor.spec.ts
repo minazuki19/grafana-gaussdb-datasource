@@ -2,7 +2,7 @@ import { expect, test } from '@grafana/plugin-e2e';
 
 import { type PostgresOptions } from '../src/types';
 
-const PLUGIN_TYPE = 'grafana-postgresql-datasource';
+const PLUGIN_TYPE = 'minazuki19-gaussdb-datasource';
 
 // Cloud-compatible connection defaults: fall back to local docker-compose values.
 const DS_HOST = process.env.DS_INSTANCE_HOST

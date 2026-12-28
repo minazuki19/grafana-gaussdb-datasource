@@ -1,6 +1,6 @@
 import { expect, test } from '@grafana/plugin-e2e';
 
-const PLUGIN_TYPE = 'grafana-postgresql-datasource';
+const PLUGIN_TYPE = 'minazuki19-gaussdb-datasource';
 
 // GRAFANA_URL is set only by the Cloud cron workflow (see .github/workflows/cron.yml).
 const isCloudRun = !!process.env.GRAFANA_URL;

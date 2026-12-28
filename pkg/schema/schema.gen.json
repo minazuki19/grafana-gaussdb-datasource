@@ -67,12 +67,11 @@
               "x-dsconfig-required-when": "jsonData_sslmode != 'disable' \u0026\u0026 jsonData_tlsConfigurationMethod != 'file-content' \u0026\u0026 jsonData_sslCertFile != null \u0026\u0026 jsonData_sslCertFile != ''"
             },
             "sslNegotiation": {
-              "description": "With postgres, the client requests TLS before the handshake. With direct, it starts TLS immediately for PostgreSQL 17 or later or a compatible TLS proxy.",
+              "description": "Use the standard openGauss TLS negotiation.",
               "type": "string",
               "default": "postgres",
               "enum": [
-                "postgres",
-                "direct"
+                "postgres"
               ],
               "x-dsconfig-depends-on": "jsonData_sslmode != 'disable'"
             },
@@ -159,7 +158,7 @@
       "": {
         "summary": "PostgreSQL over TCP",
         "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+          "apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
           "kind": "DataSource",
           "metadata": {
             "name": "postgresql"
@@ -183,7 +182,7 @@
       "allowTLS": {
         "summary": "Try plaintext first and allow a TLS fallback",
         "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+          "apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
           "kind": "DataSource",
           "metadata": {
             "name": "postgresql"
@@ -207,7 +206,7 @@
       "clientCertificateFiles": {
         "summary": "Verify the server name and authenticate with certificate files",
         "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+          "apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
           "kind": "DataSource",
           "metadata": {
             "name": "postgresql"
@@ -227,34 +226,10 @@
           }
         }
       },
-      "directTLS": {
-        "summary": "Direct TLS with client certificate files through an SNI proxy",
-        "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
-          "kind": "DataSource",
-          "metadata": {
-            "name": "postgresql"
-          },
-          "spec": {
-            "jsonData": {
-              "database": "grafana",
-              "sslCertFile": "/etc/grafana/certs/client.crt",
-              "sslKeyFile": "/etc/grafana/certs/client.key",
-              "sslNegotiation": "direct",
-              "sslRootCertFile": "/etc/grafana/certs/root.crt",
-              "sslmode": "verify-full",
-              "tlsConfigurationMethod": "file-path"
-            },
-            "title": "PostgreSQL",
-            "url": "sni-proxy:5432",
-            "user": "grafana"
-          }
-        }
-      },
       "preferTLS": {
         "summary": "Try TLS first and allow a plaintext fallback",
         "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+          "apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
           "kind": "DataSource",
           "metadata": {
             "name": "postgresql"
@@ -278,7 +253,7 @@
       "privateCA": {
         "summary": "Verify the server using an inline CA certificate",
         "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+          "apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
           "kind": "DataSource",
           "metadata": {
             "name": "postgresql"
@@ -306,7 +281,7 @@
       "privateNetwork": {
         "summary": "Private Data Source Connect with proxy credentials",
         "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+          "apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
           "kind": "DataSource",
           "metadata": {
             "name": "postgresql"
@@ -335,7 +310,7 @@
       "timescale": {
         "summary": "TimescaleDB over TLS",
         "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+          "apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
           "kind": "DataSource",
           "metadata": {
             "name": "postgresql"
@@ -361,7 +336,7 @@
       "unixSocket": {
         "summary": "PostgreSQL peer authentication over a Unix socket",
         "value": {
-          "apiVersion": "grafana-postgresql-datasource.datasource.grafana.app/v0alpha1",
+          "apiVersion": "minazuki19-gaussdb-datasource.datasource.grafana.app/v0alpha1",
           "kind": "DataSource",
           "metadata": {
             "name": "postgresql"

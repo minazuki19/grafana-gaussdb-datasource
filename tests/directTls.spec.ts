@@ -1,7 +1,7 @@
 import { expect, test } from '@grafana/plugin-e2e';
 import { type Page } from '@playwright/test';
 
-const PLUGIN_TYPE = 'grafana-postgresql-datasource';
+const PLUGIN_TYPE = 'minazuki19-gaussdb-datasource';
 const DIRECT_TLS_DS_NAMES = ['postgresql-direct-tls', 'postgresql-direct-tls-socks-proxy'];
 const POSTGRES_NEGOTIATION_DS_NAME = 'postgresql-sni-proxy-postgres-negotiation';
 

@@ -80,7 +80,6 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
 
   const tlsNegotiations: Array<ComboboxOption<PostgresTLSNegotiation>> = [
     { value: PostgresTLSNegotiation.postgres, label: 'postgres' },
-    { value: PostgresTLSNegotiation.direct, label: 'direct' },
   ];
 
   const tlsMethods: Array<ComboboxOption<PostgresTLSMethods>> = [
@@ -138,7 +137,7 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
         query. <br />
         Grafana does not validate that queries are safe so queries can contain any SQL statement. For example,
         statements like <code>DELETE FROM user;</code> and <code>DROP TABLE user;</code> would be executed. <br />
-        To protect against this we <strong>Highly</strong> recommend you create a specific PostgreSQL user with
+        To protect against this we <strong>Highly</strong> recommend you create a dedicated database user with
         restricted permissions. Check out the docs for more information.
       </Collapse>
 
@@ -230,11 +229,7 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
                     <Tooltip
                       content={
                         <span>
-                          This option determines how the TLS/SSL connection starts. With <i>postgres</i>, the client
-                          first asks the server if it supports TLS/SSL. With <i>direct</i>, the client starts the
-                          TLS/SSL handshake immediately. Use <i>direct</i> to connect through a proxy that routes TLS
-                          connections by server name (SNI). <i>direct</i> requires PostgreSQL 17 or later, or a proxy
-                          that terminates TLS/SSL.
+                          openGauss negotiates TLS using the standard PostgreSQL SSL request.
                         </span>
                       }
                     >
@@ -401,7 +396,7 @@ export const PostgresConfigEditor = (props: DataSourcePluginOptionsEditorProps<P
 
       <ConfigSection title="Additional settings" isCollapsible>
         <Stack direction="column" gap={2}>
-          <ConfigSubSection title="PostgreSQL Options">
+          <ConfigSubSection title="SQL compatibility">
             <Stack direction="column" gap={2}>
               <Field
                 noMargin

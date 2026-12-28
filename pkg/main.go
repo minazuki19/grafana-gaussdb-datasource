@@ -11,7 +11,7 @@ import (
 
 func main() {
 	logger := backend.NewLoggerWith("logger", "tsdb.postgres")
-	if err := datasource.Manage("grafana-postgresql-datasource", postgresql.NewInstanceSettings(logger), datasource.ManageOpts{}); err != nil {
+	if err := datasource.Manage("minazuki19-gaussdb-datasource", postgresql.NewInstanceSettings(logger), datasource.ManageOpts{}); err != nil {
 		log.DefaultLogger.Error(err.Error())
 		os.Exit(1)
 	}

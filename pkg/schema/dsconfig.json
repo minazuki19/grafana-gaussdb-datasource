@@ -1,9 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/grafana/dsconfig/refs/tags/dsconfig/v0.0.13/dsconfig/schema.json",
   "schemaVersion": "v1",
-  "pluginType": "grafana-postgresql-datasource",
-  "pluginName": "PostgreSQL",
-  "docURL": "https://grafana.com/docs/grafana/latest/datasources/postgres/",
+  "pluginType": "minazuki19-gaussdb-datasource",
+  "pluginName": "GaussDB (openGauss)",
+  "docURL": "https://github.com/minazuki19/grafana-gaussdb-datasource#readme",
   "baseFields": [
     {
       "from": "sqleng_settings",
@@ -95,7 +95,7 @@
       "id": "jsonData_sslNegotiation",
       "key": "sslNegotiation",
       "label": "TLS/SSL Negotiation",
-      "description": "With postgres, the client requests TLS before the handshake. With direct, it starts TLS immediately for PostgreSQL 17 or later or a compatible TLS proxy.",
+      "description": "Use the standard openGauss TLS negotiation.",
       "valueType": "string",
       "target": "jsonData",
       "defaultValue": "postgres",
@@ -103,8 +103,7 @@
         {
           "type": "allowedValues",
           "values": [
-            "postgres",
-            "direct"
+            "postgres"
           ]
         }
       ],
@@ -114,10 +113,6 @@
           {
             "label": "postgres",
             "value": "postgres"
-          },
-          {
-            "label": "direct",
-            "value": "direct"
           }
         ]
       },
@@ -490,7 +485,7 @@
   ],
   "instructions": [
     {
-      "msg": "Use the plugin type grafana-postgresql-datasource for new provisioning. The legacy plugin ID postgres is an alias.",
+      "msg": "Use the plugin type minazuki19-gaussdb-datasource for new provisioning.",
       "tags": [
         "llm",
         "provisioning"

@@ -2,7 +2,7 @@ apiVersion: 1
 
 datasources:
   - name: postgresql
-    type: grafana-postgresql-datasource
+    type: minazuki19-gaussdb-datasource
     uid: postgresql-e2e
     access: proxy
     isDefault: false
@@ -22,7 +22,7 @@ datasources:
   # (see docker-compose.yaml's microsocks service). Used to validate the
   # PDC/socks-proxy connection path end to end.
   - name: postgresql-socks-proxy
-    type: grafana-postgresql-datasource
+    type: minazuki19-gaussdb-datasource
     uid: postgresql-socks-proxy-e2e
     access: proxy
     isDefault: false
@@ -42,7 +42,7 @@ datasources:
   # PostgreSQL 17 behind docker-compose.yaml's sni-proxy service, which accepts only direct TLS.
   # Local-only fixtures for tests/directTls.spec.ts.
   - name: postgresql-direct-tls
-    type: grafana-postgresql-datasource
+    type: minazuki19-gaussdb-datasource
     uid: postgresql-direct-tls-e2e
     access: proxy
     isDefault: false
@@ -60,7 +60,7 @@ datasources:
       password: grafana
 
   - name: postgresql-direct-tls-socks-proxy
-    type: grafana-postgresql-datasource
+    type: minazuki19-gaussdb-datasource
     uid: postgresql-direct-tls-socks-proxy-e2e
     access: proxy
     isDefault: false
@@ -79,7 +79,7 @@ datasources:
       password: grafana
 
   - name: postgresql-sni-proxy-postgres-negotiation
-    type: grafana-postgresql-datasource
+    type: minazuki19-gaussdb-datasource
     uid: postgresql-sni-postgres-negotiation-e2e
     access: proxy
     isDefault: false

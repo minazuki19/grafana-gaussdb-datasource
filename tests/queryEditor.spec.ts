@@ -21,7 +21,7 @@ function exploreUrl(
       queries: [
         {
           refId: 'A',
-          datasource: { type: 'grafana-postgresql-datasource', uid: datasourceUID },
+          datasource: { type: 'minazuki19-gaussdb-datasource', uid: datasourceUID },
           ...query,
         },
       ],

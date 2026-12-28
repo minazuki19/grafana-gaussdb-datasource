@@ -1,6 +1,6 @@
 {
-  "name": "grafana-postgresql-datasource",
-  "version": "14.1.0",
+  "name": "minazuki19-gaussdb-datasource",
+  "version": "2.0.0",
   "description": "PostgreSQL datasource for Grafana",
   "scripts": {
     "build": "webpack -c ./webpack.config.ts --env production",

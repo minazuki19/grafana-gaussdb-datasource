@@ -65,12 +65,11 @@
             "x-dsconfig-required-when": "jsonData_sslmode != 'disable' \u0026\u0026 jsonData_tlsConfigurationMethod != 'file-content' \u0026\u0026 jsonData_sslCertFile != null \u0026\u0026 jsonData_sslCertFile != ''"
           },
           "sslNegotiation": {
-            "description": "With postgres, the client requests TLS before the handshake. With direct, it starts TLS immediately for PostgreSQL 17 or later or a compatible TLS proxy.",
+            "description": "Use the standard openGauss TLS negotiation.",
             "type": "string",
             "default": "postgres",
             "enum": [
-              "postgres",
-              "direct"
+              "postgres"
             ],
             "x-dsconfig-depends-on": "jsonData_sslmode != 'disable'"
           },

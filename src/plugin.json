@@ -1,22 +1,21 @@
 {
   "type": "datasource",
-  "name": "PostgreSQL",
-  "id": "grafana-postgresql-datasource",
-  "executable": "gpx_grafana_postgresql_datasource",
-  "aliasIDs": ["postgres"],
+  "name": "GaussDB (openGauss)",
+  "id": "minazuki19-gaussdb-datasource",
+  "executable": "gpx_gaussdb_datasource",
   "category": "sql",
-
   "info": {
-    "description": "Data source for PostgreSQL and compatible databases",
+    "description": "GaussDB (openGauss) data source",
     "keywords": [
-        "postgresql",
-        "postgres",
-        "sql",
-        "database"
+      "opengauss",
+      "gaussdb",
+      "postgresql",
+      "sql",
+      "database"
     ],
     "author": {
-      "name": "Grafana Labs",
-      "url": "https://grafana.com"
+      "name": "GaussDB datasource contributors",
+      "url": "https://github.com/minazuki19/grafana-gaussdb-datasource"
     },
     "logos": {
       "small": "img/postgresql_logo.svg",
@@ -25,21 +24,25 @@
     "version": "%VERSION%",
     "updated": "%TODAY%",
     "links": [
-      { "name": "Raise issue", "url": "https://github.com/grafana/grafana-postgresql-datasource/issues/new" },
-      { "name": "Documentation", "url": "https://grafana.com/docs/grafana/latest/datasources/postgres/" }
+      {
+        "name": "Documentation",
+        "url": "https://github.com/minazuki19/grafana-gaussdb-datasource#readme"
+      },
+      {
+        "name": "Upstream PostgreSQL plugin",
+        "url": "https://github.com/grafana/grafana-postgresql-datasource"
+      }
     ]
   },
   "dependencies": {
     "grafanaDependency": ">=12.3.0-0",
     "plugins": []
   },
-
   "alerting": true,
   "annotations": true,
   "metrics": true,
   "logs": true,
   "backend": true,
-
   "queryOptions": {
     "minInterval": true
   }
