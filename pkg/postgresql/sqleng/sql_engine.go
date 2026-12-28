@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"database/sql"
+	"encoding/hex"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/gtime"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
@@ -20,7 +22,6 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/data/sqlutil"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/grafana/sqlds/v5/pool"
 )
@@ -95,7 +96,7 @@ type DataSourceHandler struct {
 	rowLimit               int64
 	responseLimitBytes     int64
 	userError              string
-	pools                  *pool.Manager[struct{}, *pgxpool.Pool]
+	pools                  *pool.Manager[struct{}, *sql.DB]
 }
 
 type QueryJson struct {
@@ -120,7 +121,7 @@ func (e *DataSourceHandler) TransformQueryError(logger log.Logger, err error) er
 	return e.queryResultTransformer.TransformQueryError(logger, err)
 }
 
-func NewQueryDataHandler(userFacingDefaultError string, pools *pool.Manager[struct{}, *pgxpool.Pool], config DataPluginConfiguration, queryResultTransformer SqlQueryResultTransformer,
+func NewQueryDataHandler(userFacingDefaultError string, pools *pool.Manager[struct{}, *sql.DB], config DataPluginConfiguration, queryResultTransformer SqlQueryResultTransformer,
 	macroEngine SQLMacroEngine, log log.Logger) (*DataSourceHandler, error) {
 	queryDataHandler := DataSourceHandler{
 		queryResultTransformer: queryResultTransformer,
@@ -161,8 +162,8 @@ func (e *DataSourceHandler) Dispose() {
 }
 
 func (e *DataSourceHandler) Ping(ctx context.Context) error {
-	return e.pools.With(ctx, struct{}{}, func(p *pgxpool.Pool) error {
-		return p.Ping(ctx)
+	return e.pools.With(ctx, struct{}{}, func(p *sql.DB) error {
+		return p.PingContext(ctx)
 	})
 }
 
@@ -216,7 +217,7 @@ func (e *DataSourceHandler) QueryData(ctx context.Context, req *backend.QueryDat
 func (e *DataSourceHandler) queryToDataFrame(ctx context.Context, query string) (*data.Frame, []pgconn.FieldDescription, error) {
 	var frame *data.Frame
 	var fds []pgconn.FieldDescription
-	err := e.pools.With(ctx, struct{}{}, func(p *pgxpool.Pool) error {
+	err := e.pools.With(ctx, struct{}{}, func(p *sql.DB) error {
 		var err error
 		frame, fds, err = e.queryPool(ctx, p, query)
 		return err
@@ -224,58 +225,93 @@ func (e *DataSourceHandler) queryToDataFrame(ctx context.Context, query string) 
 	return frame, fds, err
 }
 
-func (e *DataSourceHandler) queryPool(ctx context.Context, p *pgxpool.Pool, query string) (*data.Frame, []pgconn.FieldDescription, error) {
-	c, err := p.Acquire(ctx)
+func (e *DataSourceHandler) queryPool(ctx context.Context, p *sql.DB, query string) (*data.Frame, []pgconn.FieldDescription, error) {
+	rows, err := p.QueryContext(ctx, query)
 	if err != nil {
-		return nil, nil, backend.DownstreamErrorf("failed to acquire connection: %w", err)
+		return nil, nil, err
 	}
-	defer c.Release()
-
-	mrr := c.Conn().PgConn().Exec(ctx, query)
-
+	defer rows.Close()
 	fb := newFrameBuilder(e.rowLimit, e.responseLimitBytes)
-
-	for mrr.NextResult() {
-		rr := mrr.ResultReader()
-		fds := rr.FieldDescriptions()
-
+	for {
+		cols, err := rows.ColumnTypes()
+		if err != nil {
+			return nil, nil, err
+		}
+		fds := make([]pgconn.FieldDescription, len(cols))
+		dest := make([]any, len(cols))
+		vals := make([]any, len(cols))
+		raw := make([][]byte, len(cols))
+		for i, col := range cols {
+			name := strings.ToLower(col.DatabaseTypeName())
+			if name == "int1" {
+				name = "int2"
+			}
+			typ, ok := fb.m.TypeForName(name)
+			if !ok {
+				typ, _ = fb.m.TypeForName("text")
+			}
+			fds[i] = pgconn.FieldDescription{Name: col.Name(), DataTypeOID: typ.OID}
+			dest[i] = &vals[i]
+		}
 		if err := fb.startResult(fds); err != nil {
 			return nil, nil, err
 		}
-
-		if len(fds) == 0 {
-			// A statement that does not return rows (INSERT/UPDATE/DELETE/SET/...).
-			if _, err := rr.Close(); err != nil {
-				break
+		for rows.Next() {
+			if err := rows.Scan(dest...); err != nil {
+				return nil, nil, err
 			}
-			continue
-		}
-
-		for rr.NextRow() {
-			stop, err := fb.appendRow(fds, rr.Values())
+			for i, v := range vals {
+				raw[i] = wireText(v, fds[i].DataTypeOID)
+			}
+			stop, err := fb.appendRow(fds, raw)
 			if err != nil {
 				return nil, nil, err
 			}
 			if stop {
-				break
+				return fb.frame(), fb.firstFieldDescriptions, nil
 			}
 		}
-
-		// Close discards any rows left unread after hitting a limit one message
-		// at a time, so memory stays bounded. Draining instead of dropping the
-		// connection keeps the implicit transaction from being aborted.
-		if _, err := rr.Close(); err != nil {
-			// mrr.Close() returns the same error and reads through to
-			// ReadyForQuery, so the connection can be returned to the pool.
+		if err := rows.Err(); err != nil {
+			return nil, nil, err
+		}
+		if !rows.NextResultSet() {
 			break
 		}
 	}
+	return fb.frame(), fb.firstFieldDescriptions, rows.Err()
+}
 
-	if err := mrr.Close(); err != nil {
-		return nil, nil, err
+// Convert database/sql values to the text format expected by the upstream frame builder.
+func wireText(v any, oid uint32) []byte {
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case []byte:
+		if oid == pgtype.ByteaOID {
+			return []byte("\\x" + hex.EncodeToString(x))
+		}
+		return x
+	case time.Time:
+		layout := "2006-01-02 15:04:05.999999999"
+		switch oid {
+		case pgtype.DateOID:
+			layout = "2006-01-02"
+		case pgtype.TimestamptzOID:
+			layout += "-07:00"
+		case pgtype.TimeOID:
+			layout = "15:04:05.999999999"
+		case pgtype.TimetzOID:
+			layout = "15:04:05.999999999-07:00"
+		}
+		return []byte(x.Format(layout))
+	case bool:
+		if x {
+			return []byte("t")
+		}
+		return []byte("f")
+	default:
+		return []byte(fmt.Sprint(x))
 	}
-
-	return fb.frame(), fb.firstFieldDescriptions, nil
 }
 
 func (e *DataSourceHandler) executeQuery(queryContext context.Context, query backend.DataQuery, wg *sync.WaitGroup,

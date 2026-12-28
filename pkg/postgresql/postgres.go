@@ -9,27 +9,31 @@ import (
 	"strings"
 	"time"
 
+	"database/sql"
+	pq "gitcode.com/opengauss/openGauss-connector-go-pq"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/datasource"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/instancemgmt"
 	"github.com/grafana/grafana-plugin-sdk-go/config"
 	"github.com/grafana/grafana-plugin-sdk-go/data"
 	"github.com/grafana/grafana-plugin-sdk-go/data/sqlutil"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/grafana-postgresql-datasource/pkg/postgresql/sqleng"
 	"github.com/grafana/sqlds/v5/pool"
 )
 
-func newPostgres(ctx context.Context, userFacingDefaultError string, rowLimit int64, responseLimitBytes int64, dsInfo sqleng.DataSourceInfo, cnnstr string, logger log.Logger, settings backend.DataSourceInstanceSettings) (*pool.Manager[struct{}, *pgxpool.Pool], *sqleng.DataSourceHandler, error) {
-	pgxConf, err := pgxpool.ParseConfig(cnnstr)
+func newPostgres(ctx context.Context, userFacingDefaultError string, rowLimit int64, responseLimitBytes int64, dsInfo sqleng.DataSourceInfo, cnnstr string, logger log.Logger, settings backend.DataSourceInstanceSettings) (*pool.Manager[struct{}, *sql.DB], *sqleng.DataSourceHandler, error) {
+	if dsInfo.JsonData.SSLNegotiation == "direct" {
+		return nil, nil, fmt.Errorf("openGauss requires standard TLS negotiation")
+	}
+	cfg, err := pq.ParseConfig(cnnstr)
 	if err != nil {
 		logger.Error("postgres config creation failed", "error", err)
 		return nil, nil, fmt.Errorf("postgres config creation failed")
 	}
 
-	if err := pinClientCertificate(&pgxConf.ConnConfig.Config, dsInfo); err != nil {
+	if err := pinClientCertificate(cfg, dsInfo); err != nil {
 		return nil, nil, err
 	}
 
@@ -46,12 +50,12 @@ func newPostgres(ctx context.Context, userFacingDefaultError string, rowLimit in
 			return nil, nil, fmt.Errorf("postgres proxy creation failed")
 		}
 
-		pgxConf.ConnConfig.DialFunc = newDialFunc(dialer)
+		cfg.DialFunc = newDialFunc(dialer)
 	}
 
 	// by default pgx resolves hostnames to ip addresses. we must avoid this.
 	// (certain socks-proxy related functionality relies on the hostname being preserved)
-	pgxConf.ConnConfig.LookupFunc = func(_ context.Context, host string) ([]string, error) {
+	cfg.LookupFunc = func(_ context.Context, host string) ([]string, error) {
 		return []string{host}, nil
 	}
 
@@ -63,15 +67,16 @@ func newPostgres(ctx context.Context, userFacingDefaultError string, rowLimit in
 	}
 
 	queryResultTransformer := postgresQueryResultTransformer{}
-	applyPoolConfig(pgxConf, config.DSInfo.JsonData)
-
-	openPool := func(ctx context.Context, _ struct{}) (*pgxpool.Pool, error) {
-		return pgxpool.NewWithConfig(ctx, pgxConf.Copy())
+	connector, err := pq.NewConnectorConfig(cfg)
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid openGauss connector settings")
 	}
-	closePool := func(p *pgxpool.Pool) error {
-		p.Close()
-		return nil
+	openPool := func(context.Context, struct{}) (*sql.DB, error) {
+		db := sql.OpenDB(connector)
+		applyPoolConfig(db, config.DSInfo.JsonData)
+		return db, nil
 	}
+	closePool := func(db *sql.DB) error { return db.Close() }
 	pools := pool.New(openPool, closePool, pool.Options{})
 
 	handler, err := sqleng.NewQueryDataHandler(userFacingDefaultError, pools, config, &queryResultTransformer, newPostgresMacroEngine(dsInfo.JsonData.Timescaledb),
@@ -129,24 +134,24 @@ func NewInstanceSettings(logger log.Logger) datasource.InstanceFactoryFunc {
 			return nil, err
 		}
 
-		pgxlogger := logger.FromContext(ctx).With("driver", "pgx")
-		tlsManager := newTLSManager(pgxlogger)
+		driverLogger := logger.FromContext(ctx).With("driver", "openGauss")
+		tlsManager := newTLSManager(driverLogger)
 		tlsSettings, err := tlsManager.getTLSSettings(dsInfo)
 		if err != nil {
 			return "", err
 		}
 
 		defer tlsManager.cleanupCertFiles(tlsSettings)
-		cnnstr, err := generateConnectionString(dsInfo, tlsSettings, pgxlogger)
+		cnnstr, err := generateConnectionString(dsInfo, tlsSettings, driverLogger)
 		if err != nil {
 			return "", err
 		}
-		_, handler, err := newPostgres(ctx, userFacingDefaultError, sqlCfg.RowLimit, jsonData.ResponseLimitBytes, dsInfo, cnnstr, pgxlogger, settings)
+		_, handler, err := newPostgres(ctx, userFacingDefaultError, sqlCfg.RowLimit, jsonData.ResponseLimitBytes, dsInfo, cnnstr, driverLogger, settings)
 		if err != nil {
-			pgxlogger.Error("Failed connecting to Postgres", "err", err)
+			driverLogger.Error("Failed connecting to Postgres", "err", err)
 			return nil, err
 		}
-		pgxlogger.Debug("Successfully connected to Postgres")
+		driverLogger.Debug("Successfully connected to Postgres")
 		return handler, nil
 	}
 }
@@ -357,14 +362,8 @@ func (t *postgresQueryResultTransformer) GetConverterList() []sqlutil.StringConv
 	}
 }
 
-// applyPoolConfig applies pool-related settings from JsonData to pgxConf.
-// MaxOpenConns <= 0 means "use driver default" — leave MaxConns unset so
-// pgxpool uses its own default (max(4, NumCPU)) instead of failing with
-// "MaxSize must be >= 1".
-// ConnMaxLifetime <= 0 means no limit, which pgxpool applies to a non-positive MaxConnLifetime.
-func applyPoolConfig(pgxConf *pgxpool.Config, jsonData sqleng.JsonData) {
-	pgxConf.MaxConnLifetime = time.Duration(jsonData.ConnMaxLifetime) * time.Second
-	if jsonData.MaxOpenConns > 0 {
-		pgxConf.MaxConns = int32(jsonData.MaxOpenConns)
-	}
+func applyPoolConfig(db *sql.DB, settings sqleng.JsonData) {
+	db.SetMaxOpenConns(settings.MaxOpenConns)
+	db.SetMaxIdleConns(settings.MaxIdleConns)
+	db.SetConnMaxLifetime(time.Duration(settings.ConnMaxLifetime) * time.Second)
 }

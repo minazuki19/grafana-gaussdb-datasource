@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"database/sql"
+	_ "gitcode.com/opengauss/openGauss-connector-go-pq"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/sqlds/v5/pool"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -64,10 +65,10 @@ func TestErrToHealthCheckResult(t *testing.T) {
 }
 
 func TestCheckHealthPingError(t *testing.T) {
-	openPool := func(ctx context.Context, _ struct{}) (*pgxpool.Pool, error) {
-		return pgxpool.New(ctx, "postgres://grafana@127.0.0.1:1/grafana?connect_timeout=2")
+	openPool := func(ctx context.Context, _ struct{}) (*sql.DB, error) {
+		return sql.Open("opengauss", "postgres://grafana@127.0.0.1:1/grafana?connect_timeout=2")
 	}
-	closePool := func(p *pgxpool.Pool) error {
+	closePool := func(p *sql.DB) error {
 		p.Close()
 		return nil
 	}

@@ -7,8 +7,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/binary"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"os"
@@ -18,11 +20,11 @@ import (
 	"testing"
 	"time"
 
+	pq "gitcode.com/opengauss/openGauss-connector-go-pq"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/grafana-plugin-sdk-go/config"
 	"github.com/grafana/grafana-postgresql-datasource/pkg/postgresql/sqleng"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -324,7 +326,7 @@ func TestPinClientCertificate(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			conf, err := pgconn.ParseConfig("host=localhost sslmode=" + tc.jsonData.Mode)
+			conf, err := pq.ParseConfig("host=localhost sslmode=" + tc.jsonData.Mode)
 			require.NoError(t, err)
 
 			err = pinClientCertificate(conf, sqleng.DataSourceInfo{JsonData: tc.jsonData, DecryptedSecureJSONData: tc.secure})
@@ -381,10 +383,19 @@ func servePostgresTLS(conn net.Conn, tlsConfig *tls.Config) {
 	if err := tlsConn.Handshake(); err != nil {
 		return
 	}
-	backend := pgproto3.NewBackend(tlsConn, tlsConn)
-	if _, err := backend.ReceiveStartupMessage(); err != nil {
+	// openGauss negotiates protocol 3.51, which pgproto3 does not parse.
+	var header [8]byte
+	if _, err := io.ReadFull(tlsConn, header[:]); err != nil {
 		return
 	}
+	size := binary.BigEndian.Uint32(header[:4])
+	if size < 8 || size > 65536 || binary.BigEndian.Uint32(header[4:]) != 196659 {
+		return
+	}
+	if _, err := io.CopyN(io.Discard, tlsConn, int64(size-8)); err != nil {
+		return
+	}
+	backend := pgproto3.NewBackend(tlsConn, tlsConn)
 	backend.Send(&pgproto3.AuthenticationOk{})
 	backend.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
 	if err := backend.Flush(); err != nil {

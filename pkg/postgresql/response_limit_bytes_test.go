@@ -52,7 +52,7 @@ func TestIntegrationResponseLimitBytes(t *testing.T) {
 	require.NoError(t, err)
 	p := sharedPool(t, pools)
 
-	_, err = p.Exec(t.Context(), fmt.Sprintf(`
+	_, err = p.ExecContext(t.Context(), fmt.Sprintf(`
 		DROP TABLE IF EXISTS response_limit_bytes_test;
 		CREATE TABLE response_limit_bytes_test (id bigserial PRIMARY KEY, data text);
 		INSERT INTO response_limit_bytes_test (data)

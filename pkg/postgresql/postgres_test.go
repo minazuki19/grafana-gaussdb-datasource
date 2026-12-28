@@ -262,7 +262,7 @@ func TestIntegrationPostgres(t *testing.T) {
 				c18_jsonb jsonb
 			);
 		`
-		_, err := p.Exec(t.Context(), sql)
+		_, err := p.ExecContext(t.Context(), sql)
 		require.NoError(t, err)
 
 		sql = `
@@ -274,7 +274,7 @@ func TestIntegrationPostgres(t *testing.T) {
 			    '{"key1": "value1"}'::json, '{"key2": "value2"}'::jsonb
 			);
 		`
-		_, err = p.Exec(t.Context(), sql)
+		_, err = p.ExecContext(t.Context(), sql)
 		require.NoError(t, err)
 
 		t.Run("When doing a table query should map Postgres column types to Go types", func(t *testing.T) {
@@ -344,7 +344,7 @@ func TestIntegrationPostgres(t *testing.T) {
 				)
 			`
 
-		_, err := p.Exec(t.Context(), sql)
+		_, err := p.ExecContext(t.Context(), sql)
 		require.NoError(t, err)
 
 		type metric struct {
@@ -371,7 +371,7 @@ func TestIntegrationPostgres(t *testing.T) {
 		}
 
 		for _, m := range series {
-			_, err := p.Exec(t.Context(), `INSERT INTO metric ("time", value) VALUES ($1, $2)`, m.Time.UTC(), m.Value)
+			_, err := p.ExecContext(t.Context(), `INSERT INTO metric ("time", value) VALUES ($1, $2)`, m.Time.UTC(), m.Value)
 			require.NoError(t, err)
 		}
 
@@ -573,7 +573,7 @@ func TestIntegrationPostgres(t *testing.T) {
 		}
 
 		for _, m := range series {
-			_, err := p.Exec(t.Context(), `INSERT INTO metric ("time", value) VALUES ($1, $2)`, m.Time.UTC(), m.Value)
+			_, err := p.ExecContext(t.Context(), `INSERT INTO metric ("time", value) VALUES ($1, $2)`, m.Time.UTC(), m.Value)
 			require.NoError(t, err)
 		}
 
@@ -657,10 +657,10 @@ func TestIntegrationPostgres(t *testing.T) {
 			ValueTwo            int64
 		}
 
-		_, err := p.Exec(t.Context(), "DROP TABLE IF EXISTS metric_values")
+		_, err := p.ExecContext(t.Context(), "DROP TABLE IF EXISTS metric_values")
 		require.NoError(t, err)
 
-		_, err = p.Exec(t.Context(), `CREATE TABLE metric_values (
+		_, err = p.ExecContext(t.Context(), `CREATE TABLE metric_values (
 			"time" TIMESTAMP NULL,
 			"timeInt64" BIGINT NOT NULL, "timeInt64Nullable" BIGINT NULL,
 			"timeFloat64" DOUBLE PRECISION NOT NULL, "timeFloat64Nullable" DOUBLE PRECISION NULL,
@@ -713,7 +713,7 @@ func TestIntegrationPostgres(t *testing.T) {
 
 		// _, err = session.InsertMulti(series)
 		for _, m := range series {
-			_, err := p.Exec(t.Context(), `INSERT INTO "metric_values" (
+			_, err := p.ExecContext(t.Context(), `INSERT INTO "metric_values" (
 				time,
 				"timeInt64", "timeInt64Nullable",
 				"timeFloat64", "timeFloat64Nullable",
@@ -1050,9 +1050,9 @@ func TestIntegrationPostgres(t *testing.T) {
 			Tags        string
 		}
 
-		_, err := p.Exec(t.Context(), "DROP TABLE IF EXISTS event")
+		_, err := p.ExecContext(t.Context(), "DROP TABLE IF EXISTS event")
 		require.NoError(t, err)
-		_, err = p.Exec(t.Context(), `CREATE TABLE event (time_sec BIGINT NULL, description VARCHAR(255) NULL, tags VARCHAR(255) NULL)`)
+		_, err = p.ExecContext(t.Context(), `CREATE TABLE event (time_sec BIGINT NULL, description VARCHAR(255) NULL, tags VARCHAR(255) NULL)`)
 		require.NoError(t, err)
 
 		events := []*event{} //nolint:prealloc
@@ -1070,7 +1070,7 @@ func TestIntegrationPostgres(t *testing.T) {
 		}
 
 		for _, e := range events {
-			_, err := p.Exec(t.Context(), "INSERT INTO event (time_sec, description, tags) VALUES ($1, $2, $3)", e.TimeSec, e.Description, e.Tags)
+			_, err := p.ExecContext(t.Context(), "INSERT INTO event (time_sec, description, tags) VALUES ($1, $2, $3)", e.TimeSec, e.Description, e.Tags)
 			require.NoError(t, err)
 		}
 
@@ -1389,9 +1389,9 @@ func TestIntegrationPostgres(t *testing.T) {
 	})
 
 	t.Run("Given an empty table", func(t *testing.T) {
-		_, err := p.Exec(t.Context(), "DROP TABLE IF EXISTS empty_obj")
+		_, err := p.ExecContext(t.Context(), "DROP TABLE IF EXISTS empty_obj")
 		require.NoError(t, err)
-		_, err = p.Exec(t.Context(), "CREATE TABLE empty_obj (empty_key VARCHAR(255) NULL, empty_val BIGINT NULL)")
+		_, err = p.ExecContext(t.Context(), "CREATE TABLE empty_obj (empty_key VARCHAR(255) NULL, empty_val BIGINT NULL)")
 		require.NoError(t, err)
 
 		t.Run("When no rows are returned, should return an empty frame", func(t *testing.T) {
@@ -1436,7 +1436,7 @@ func TestIntegrationPostgres(t *testing.T) {
 					(2, 'test2', 20.7),
 					(3, 'test3', 30.2);
 			`
-			_, err := p.Exec(t.Context(), sql)
+			_, err := p.ExecContext(t.Context(), sql)
 			require.NoError(t, err)
 
 			t.Run("Should handle compatible multiple result sets", func(t *testing.T) {
@@ -1581,7 +1581,7 @@ func TestIntegrationPostgres(t *testing.T) {
 		pgpassPools, _, err := newPostgres(t.Context(), "error", 10000, 0, dsInfo, cnnstr, logger, backend.DataSourceInstanceSettings{})
 		require.NoError(t, err)
 
-		_, err = sharedPool(t, pgpassPools).Query(t.Context(), "SELECT 1") // Test connection
+		_, err = sharedPool(t, pgpassPools).QueryContext(t.Context(), "SELECT 1") // Test connection
 		require.NoError(t, err)
 	})
 }

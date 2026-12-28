@@ -178,7 +178,7 @@ func TestIntegrationPostgresSnapshots(t *testing.T) {
 
 			rawSQL, sql := readSqlFile(sqlFilePath)
 
-			_, err = p.Exec(t.Context(), sql)
+			_, err = p.ExecContext(t.Context(), sql)
 			require.NoError(t, err)
 
 			query := makeQuery(rawSQL, test.format)

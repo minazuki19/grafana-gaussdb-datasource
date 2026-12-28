@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
+	pq "gitcode.com/opengauss/openGauss-connector-go-pq"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 	"github.com/grafana/grafana-postgresql-datasource/pkg/postgresql/sqleng"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 var validateCertFunc = validateCertFilePaths
@@ -139,7 +139,7 @@ func (m *TLSManager) cleanupCertFiles(tlsConfig tlsSettings) {
 
 // pinClientCertificate keeps the file-content client pair in memory, because pgx reads
 // sslcert and sslkey at each TLS handshake and cleanupCertFiles deletes those files.
-func pinClientCertificate(conf *pgconn.Config, dsInfo sqleng.DataSourceInfo) error {
+func pinClientCertificate(conf *pq.Config, dsInfo sqleng.DataSourceInfo) error {
 	certPEM := dsInfo.DecryptedSecureJSONData["tlsClientCert"]
 	keyPEM := dsInfo.DecryptedSecureJSONData["tlsClientKey"]
 	if dsInfo.JsonData.Mode == "disable" || dsInfo.JsonData.ConfigurationMethod != "file-content" || certPEM == "" || keyPEM == "" {

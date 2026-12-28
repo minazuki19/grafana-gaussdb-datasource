@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"database/sql"
 
 	"github.com/grafana/sqlds/v5/pool"
 )
@@ -20,10 +20,10 @@ func skipIntegrationTestInShortMode(t testing.TB) {
 }
 
 // sharedPool returns the pool for the zero key, which stays open until pools closes.
-func sharedPool(t testing.TB, pools *pool.Manager[struct{}, *pgxpool.Pool]) *pgxpool.Pool {
+func sharedPool(t testing.TB, pools *pool.Manager[struct{}, *sql.DB]) *sql.DB {
 	t.Helper()
-	var p *pgxpool.Pool
-	if err := pools.With(t.Context(), struct{}{}, func(shared *pgxpool.Pool) error {
+	var p *sql.DB
+	if err := pools.With(t.Context(), struct{}{}, func(shared *sql.DB) error {
 		p = shared
 		return nil
 	}); err != nil {
