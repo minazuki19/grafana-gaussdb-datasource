@@ -1,6 +1,8 @@
 name: Build and release plugin
 
 on:
+  push:
+    tags: ['v1.0.0']
   release:
     types: [published]
   workflow_dispatch:
@@ -27,9 +29,9 @@ jobs:
         with:
           go-version: '1.27.5'
       - name: Set plugin version from release tag
-        if: github.event_name == 'release'
+        if: github.event_name != 'workflow_dispatch'
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           version="${TAG#v}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || exit 1
@@ -52,7 +54,7 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.event_name == 'release'
+    if: github.event_name != 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -62,11 +64,30 @@ jobs:
         with:
           name: plugin-packages
           path: release-assets
-      - name: Verify and upload to the published release
+      - name: Verify and publish release assets
         working-directory: release-assets
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           sha256sum --check SHA256SUMS
-          gh release upload "$TAG" ./*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" ./*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "GaussDB data source for Grafana $TAG" \
+              --notes-file - <<'NOTES'
+          Query openGauss from Grafana with native SHA256 authentication, SQL macros, and time series and table panels.
+
+          **Requirements**
+
+          Grafana 12.3 or later. Tested with openGauss Lite 6.0.0. Managed GaussDB editions have not been verified.
+
+          **Installation**
+          1. Download the ZIP for your Grafana server platform or the universal ZIP without a platform suffix.
+          2. Verify the file against SHA256SUMS and extract it into the Grafana plugins directory.
+          3. These community builds are unsigned. Follow the [installation guide](https://github.com/minazuki19/grafana-gaussdb-datasource#installation) to allow the plugin and restart Grafana.
+
+          Plugin ID: `minazuki19-gaussdb-datasource`
+          NOTES
+          else
+            gh release upload "$TAG" ./*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber
+          fi
