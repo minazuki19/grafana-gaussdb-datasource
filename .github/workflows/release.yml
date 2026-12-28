@@ -1,6 +1,17 @@
 name: Build and release plugin
 
 on:
+  workflow_call:
+    inputs:
+      candidate:
+        type: string
+        required: true
+      pr:
+        type: string
+        required: true
+      upstream_tag:
+        type: string
+        required: true
   push:
     tags: ['v*']
   release:
@@ -27,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.candidate || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -38,7 +50,7 @@ jobs:
       - name: Read upstream version and validate the tag
         id: version
         env:
-          TAG: ${{ github.event_name != 'workflow_dispatch' && github.ref_name || '' }}
+          TAG: ${{ inputs.upstream_tag || github.event_name != 'workflow_dispatch' && github.ref_name || '' }}
         run: bash scripts/version.sh "$TAG"
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
@@ -56,9 +68,41 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  publish:
-    if: github.event_name != 'workflow_dispatch' || (inputs.publish && github.ref == 'refs/heads/main')
+  merge:
+    if: inputs.candidate != ''
     needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      target: ${{ steps.merge.outputs.target }}
+    steps:
+      - id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          SHA: ${{ inputs.candidate }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/pulls/$PR" | jq -e --arg sha "$SHA" --arg base "$GITHUB_SHA" \
+            --arg repo "$GITHUB_REPOSITORY" --arg branch "sync/postgresql-$TAG" \
+            '.state == "open" and (.draft == false) and .base.ref == "main" and
+             .base.sha == $base and .head.repo.full_name == $repo and
+             .head.ref == $branch and .head.sha == $sha'
+          tree=$(gh api "$repo/git/commits/$SHA" --jq .tree.sha)
+          target=$(gh api -X PUT "$repo/pulls/$PR/merge" -f sha="$SHA" -f merge_method=merge --jq .sha)
+          test "$(gh api "$repo/git/commits/$target" --jq .tree.sha)" = "$tree"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [build, merge]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      ((inputs.candidate != '' && needs.merge.result == 'success') ||
+      (inputs.candidate == '' && (github.event_name != 'workflow_dispatch' || (inputs.publish && github.ref == 'refs/heads/main'))))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -72,6 +116,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
+          TARGET: ${{ needs.merge.outputs.target || github.sha }}
         run: |
           sha256sum --check SHA256SUMS
           if [[ "$GITHUB_EVENT_NAME" != release ]]; then
@@ -84,7 +129,7 @@ jobs:
               fi
             fi
             gh release create "$TAG" ./*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "GaussDB data source for Grafana $TAG" \
+              --target "$TARGET" --title "GaussDB data source for Grafana $TAG" \
               --notes-file - <<'NOTES'
           Based on [Grafana PostgreSQL](https://github.com/grafana/grafana-postgresql-datasource), using the same plugin version as the upstream source.
 
