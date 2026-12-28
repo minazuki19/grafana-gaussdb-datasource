@@ -2,6 +2,8 @@
 
 Query openGauss from Grafana using SQL, build time series and table panels, and use query results in alerts. This community plugin combines the [Grafana PostgreSQL query editor](https://github.com/grafana/grafana-postgresql-datasource) with the [openGauss Go driver](https://gitcode.com/opengauss/openGauss-connector-go-pq) for native SHA256 authentication.
 
+Plugin versions follow the [upstream PostgreSQL plugin releases](https://github.com/grafana/grafana-postgresql-datasource/releases). The Grafana server version is listed separately below.
+
 ## Requirements
 
 - Grafana 12.3 or later, with permission to install backend plugins.
@@ -57,6 +59,7 @@ Grafana treats this plugin as a separate data source. Keep the old plugin instal
 Use the Node.js version in `.nvmrc`, the Go version in `go.mod`, and [Mage](https://magefile.org/). For Linux AMD64 and ARM64, run the following from the repository root.
 
 ```sh
+bash scripts/version.sh
 npm ci
 npm run build
 mage LinuxAMD64 LinuxARM64

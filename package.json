@@ -1,6 +1,6 @@
 {
   "name": "minazuki19-gaussdb-datasource",
-  "version": "1.0.0",
+  "version": "14.1.0",
   "description": "GaussDB and openGauss data source for Grafana",
   "scripts": {
     "build": "webpack -c ./webpack.config.ts --env production",
